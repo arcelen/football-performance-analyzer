@@ -54,23 +54,30 @@ def calculate_standings(df: pd.DataFrame) -> pd.DataFrame:
 def calculate_team_averages(df: pd.DataFrame) -> pd.DataFrame:
     """
     Calculate per-match averages for every team.
-    Used as the input to correlation analysis.
+
+    Works with both synthetic data (full stats) and real-API data
+    (only goals + results available). Columns that don't exist
+    in the input simply won't appear in the output.
     """
-    avgs = (
-        df.groupby("team")
-        .agg(
-            avg_possession     = ("possession",      "mean"),
-            avg_shots          = ("shots_on_target", "mean"),
-            avg_pass_accuracy  = ("pass_accuracy",   "mean"),
-            avg_goals_scored   = ("goals_scored",    "mean"),
-            avg_goals_conceded = ("goals_conceded",  "mean"),
-            avg_rating         = ("avg_rating",      "mean"),
-            total_points       = ("points",          "sum"),
-            win_rate           = ("result",          lambda x: round((x == "W").mean() * 100, 1)),
-        )
-        .reset_index()
-        .round(2)
-    )
+    base_aggs = {
+        "avg_goals_scored":   ("goals_scored",   "mean"),
+        "avg_goals_conceded": ("goals_conceded", "mean"),
+        "total_points":       ("points",         "sum"),
+        "win_rate":           ("result",         lambda x: round((x == "W").mean() * 100, 1)),
+    }
+    # Optional stat columns — only included if present in the dataframe
+    optional = {
+        "avg_possession":    ("possession",      "mean"),
+        "avg_shots":         ("shots_on_target", "mean"),
+        "avg_pass_accuracy": ("pass_accuracy",   "mean"),
+        "avg_rating":        ("avg_rating",      "mean"),
+    }
+    aggs = {**base_aggs}
+    for out_col, (src_col, op) in optional.items():
+        if src_col in df.columns:
+            aggs[out_col] = (src_col, op)
+
+    avgs = df.groupby("team").agg(**aggs).reset_index().round(2)
     return avgs
 
 
@@ -102,10 +109,11 @@ def get_season_trends(df: pd.DataFrame, teams: list[str]) -> pd.DataFrame:
 
 def correlation_matrix(team_avgs: pd.DataFrame) -> pd.DataFrame:
     """
-    Pearson correlation matrix for all key performance metrics.
-    Tells us which stats actually predict success.
+    Pearson correlation matrix for all available numeric metrics.
+    Only includes columns that are actually present (so it works with
+    both synthetic and real-API data).
     """
-    cols = [
+    preferred = [
         "avg_possession",
         "avg_shots",
         "avg_pass_accuracy",
@@ -115,6 +123,7 @@ def correlation_matrix(team_avgs: pd.DataFrame) -> pd.DataFrame:
         "total_points",
         "win_rate",
     ]
+    cols = [c for c in preferred if c in team_avgs.columns]
     return team_avgs[cols].corr().round(2)
 
 

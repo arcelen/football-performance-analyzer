@@ -338,7 +338,7 @@ def plot_correlation_heatmap(corr: pd.DataFrame) -> None:
     """
     Annotated heatmap of Pearson correlations between all key metrics.
 
-    Red  → strong negative correlation
+    Red   → strong negative correlation
     Black → no correlation
     Green → strong positive correlation
 
@@ -347,22 +347,24 @@ def plot_correlation_heatmap(corr: pd.DataFrame) -> None:
     fig, ax = plt.subplots(figsize=(11, 9))
     fig.patch.set_facecolor(DARK_BG)
 
-    # Custom red → black → green colormap
     cmap = LinearSegmentedColormap.from_list(
         "rg_dark", [RED, PANEL_BG, GREEN], N=256
     )
+    im = ax.imshow(corr.values, cmap=cmap, vmin=-1, vmax=1, aspect="auto")
 
-    im = ax.imshow(
-        corr.values, cmap=cmap,
-        vmin=-1, vmax=1, aspect="auto",
-    )
+    # Pretty labels — derived from the actual column names in `corr`
+    PRETTY = {
+        "avg_possession":     "Possession",
+        "avg_shots":          "Shots",
+        "avg_pass_accuracy":  "Pass Acc.",
+        "avg_goals_scored":   "Goals Scored",
+        "avg_goals_conceded": "Goals Conceded",
+        "avg_rating":         "Avg Rating",
+        "total_points":       "Total Points",
+        "win_rate":           "Win Rate",
+    }
+    labels = [PRETTY.get(c, c) for c in corr.columns]
 
-    # Readable axis labels
-    labels = [
-        "Possession", "Shots", "Pass Acc.",
-        "Goals Scored", "Goals Conceded",
-        "Avg Rating", "Total Points", "Win Rate",
-    ]
     ax.set_xticks(range(len(labels)))
     ax.set_yticks(range(len(labels)))
     ax.set_xticklabels(labels, rotation=35, ha="right", fontsize=9.5)
@@ -392,3 +394,105 @@ def plot_correlation_heatmap(corr: pd.DataFrame) -> None:
 
     plt.tight_layout()
     _save(fig, "5_correlation_heatmap.png")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Chart 6 — Top Scorers (REAL DATA ONLY)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def plot_top_scorers(scorers: pd.DataFrame) -> None:
+    """Horizontal bar chart of the league's top scorers (real data only)."""
+    if scorers.empty:
+        print("  ⚠  No scorer data — skipping chart 6")
+        return
+
+    fig, ax = plt.subplots(figsize=(13, 8))
+    fig.patch.set_facecolor(DARK_BG)
+
+    scorers = scorers.sort_values("goals", ascending=True).tail(15)
+
+    bars = ax.barh(
+        range(len(scorers)),
+        scorers["goals"],
+        color=PINK, alpha=0.85, edgecolor="none", height=0.7,
+    )
+    # Stacked: assists on top of goals in a different shade
+    if "assists" in scorers.columns:
+        ax.barh(
+            range(len(scorers)),
+            scorers["assists"],
+            left=scorers["goals"],
+            color="#79C0FF", alpha=0.7, edgecolor="none", height=0.7,
+            label="Assists",
+        )
+
+    # Y-axis: "Player (Team)"
+    labels = [f"{p}  ({t})" for p, t in zip(scorers["player"], scorers["team"])]
+    ax.set_yticks(range(len(scorers)))
+    ax.set_yticklabels(labels, fontsize=9.5)
+
+    # Goal count at end of each bar
+    for i, (g, a) in enumerate(zip(scorers["goals"], scorers["assists"])):
+        ax.text(g + a + 0.3, i, f"{int(g)}G + {int(a)}A",
+                va="center", fontsize=8.5, color=TEXT_PRI, fontweight="bold")
+
+    legend_patches = [
+        mpatches.Patch(color=PINK,      label="Goals"),
+        mpatches.Patch(color="#79C0FF", label="Assists"),
+    ]
+    ax.legend(handles=legend_patches, loc="lower right", fontsize=9, framealpha=0.3)
+
+    ax.set_xlabel("Goals + Assists", fontsize=11, labelpad=8)
+    ax.set_title(
+        "La Liga Top Scorers\n(Goals contribution by player)",
+        fontsize=13, fontweight="bold", pad=14,
+    )
+    ax.grid(axis="x", alpha=0.4)
+    ax.tick_params(left=False)
+
+    plt.tight_layout()
+    _save(fig, "6_top_scorers.png")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Chart 7 — Home vs Away Performance (works with any data)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def plot_home_vs_away(df: pd.DataFrame) -> None:
+    """
+    Per-team comparison of points won at home vs away.
+    A grouped bar chart — reveals which teams are 'home fortresses'.
+    """
+    grouped = df.groupby(["team", "is_home"])["points"].sum().unstack(fill_value=0)
+    grouped.columns = ["Away", "Home"] if False in grouped.columns else grouped.columns
+    grouped = grouped.rename(columns={True: "Home", False: "Away"})
+    grouped["total"] = grouped["Home"] + grouped["Away"]
+    grouped = grouped.sort_values("total", ascending=True)
+
+    fig, ax = plt.subplots(figsize=(13, 9))
+    fig.patch.set_facecolor(DARK_BG)
+
+    y = range(len(grouped))
+    ax.barh(y, grouped["Home"], color=GREEN, alpha=0.85, height=0.7, label="Home points")
+    ax.barh(y, grouped["Away"], left=grouped["Home"],
+            color=BLUE,  alpha=0.85, height=0.7, label="Away points")
+
+    ax.set_yticks(y)
+    ax.set_yticklabels(grouped.index, fontsize=9.5)
+
+    # Totals at end of bar
+    for i, total in enumerate(grouped["total"]):
+        ax.text(total + 0.5, i, str(int(total)),
+                va="center", fontsize=9, color=TEXT_PRI, fontweight="bold")
+
+    ax.set_xlabel("Points", fontsize=11, labelpad=8)
+    ax.set_title(
+        "Home vs Away Points\n(Who builds fortresses, who travels well?)",
+        fontsize=13, fontweight="bold", pad=14,
+    )
+    ax.legend(loc="lower right", fontsize=9, framealpha=0.3)
+    ax.grid(axis="x", alpha=0.4)
+    ax.tick_params(left=False)
+
+    plt.tight_layout()
+    _save(fig, "7_home_vs_away.png")

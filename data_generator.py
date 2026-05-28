@@ -21,30 +21,31 @@ import pandas as pd
 # Fixed seed → same data every run (reproducible for README screenshots)
 np.random.seed(42)
 
-# ── Team Registry ─────────────────────────────────────────────────────────────
+# ── Team Registry  (La Liga 2025/26 season) ──────────────────────────────────
 # strength: 0–1 float representing overall squad quality.
 # Higher strength → better possession, pass accuracy, shot conversion, ratings.
+# Calibrated to roughly reproduce the current real-world table.
 TEAMS: dict = {
-    "Real Madrid":     {"strength": 0.92, "color": "#FEBE10"},
-    "Barcelona":       {"strength": 0.88, "color": "#A50044"},
-    "Atletico Madrid": {"strength": 0.84, "color": "#CB3524"},
-    "Girona":          {"strength": 0.76, "color": "#CC3333"},
-    "Real Sociedad":   {"strength": 0.75, "color": "#0063A6"},
-    "Athletic Club":   {"strength": 0.72, "color": "#EE2523"},
+    "Barcelona":       {"strength": 0.94, "color": "#A50044"},
+    "Real Madrid":     {"strength": 0.90, "color": "#FEBE10"},
+    "Villarreal":      {"strength": 0.78, "color": "#FFD700"},
+    "Atletico Madrid": {"strength": 0.76, "color": "#CB3524"},
     "Real Betis":      {"strength": 0.70, "color": "#00954C"},
-    "Villarreal":      {"strength": 0.68, "color": "#D4AF37"},
-    "Valencia":        {"strength": 0.64, "color": "#FF7900"},
-    "Osasuna":         {"strength": 0.62, "color": "#C8102E"},
-    "Sevilla":         {"strength": 0.61, "color": "#D71920"},
-    "Rayo Vallecano":  {"strength": 0.59, "color": "#CC0000"},
-    "Getafe":          {"strength": 0.57, "color": "#005CA9"},
-    "Celta Vigo":      {"strength": 0.56, "color": "#6CADDF"},
-    "Mallorca":        {"strength": 0.55, "color": "#CE1126"},
-    "Las Palmas":      {"strength": 0.53, "color": "#DDDD00"},
-    "Alaves":          {"strength": 0.51, "color": "#1B3B96"},
-    "Cadiz":           {"strength": 0.49, "color": "#D4AF37"},
-    "Almeria":         {"strength": 0.47, "color": "#CE1126"},
-    "Granada":         {"strength": 0.44, "color": "#A50021"},
+    "Celta Vigo":      {"strength": 0.67, "color": "#6CADDF"},
+    "Getafe":          {"strength": 0.65, "color": "#005CA9"},
+    "Rayo Vallecano":  {"strength": 0.63, "color": "#CC0000"},
+    "Valencia":        {"strength": 0.62, "color": "#FF7900"},
+    "Real Sociedad":   {"strength": 0.60, "color": "#0063A6"},
+    "Espanyol":        {"strength": 0.59, "color": "#007FC8"},
+    "Athletic Club":   {"strength": 0.58, "color": "#EE2523"},
+    "Sevilla":         {"strength": 0.57, "color": "#D71920"},
+    "Alaves":          {"strength": 0.56, "color": "#1B3B96"},
+    "Elche":           {"strength": 0.55, "color": "#04642A"},
+    "Levante":         {"strength": 0.54, "color": "#9C2A4C"},
+    "Mallorca":        {"strength": 0.53, "color": "#CE1126"},
+    "Osasuna":         {"strength": 0.52, "color": "#C8102E"},
+    "Girona":          {"strength": 0.50, "color": "#CC3333"},
+    "Oviedo":          {"strength": 0.46, "color": "#005BAC"},
 }
 
 TEAM_COLORS    = {name: info["color"]    for name, info in TEAMS.items()}

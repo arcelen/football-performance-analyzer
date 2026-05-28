@@ -1,40 +1,62 @@
 # ⚽ Football Performance Analyzer
 
-A Python data analysis project that digs into a full La Liga season to answer one question:
+A Python data analysis project that explores a full La Liga season to answer one question:
 **What actually wins football matches — possession, passing, shooting, or something else?**
 
-Generates a realistic synthetic 20-team × 38-matchday dataset, runs statistical analysis, and produces 5 publication-quality dark-themed visualizations.
+Supports two data modes:
+- 🎲 **Synthetic mode** — generates a realistic 20-team × 38-matchday dataset offline (no API key needed)
+- 🌐 **Real data mode** — pulls live La Liga results from the [football-data.org](https://www.football-data.org/) API
+
+---
+
+## Quick Start
+
+### Synthetic (no setup)
+
+```bash
+git clone https://github.com/YOUR_USERNAME/football-performance-analyzer.git
+cd football-performance-analyzer
+pip install -r requirements.txt
+python main.py
+```
+
+### Real La Liga data
+
+```bash
+# 1. Get a FREE API key (60 seconds)
+#    → https://www.football-data.org/client/register
+
+# 2. Configure
+cp .env.example .env
+# Edit .env and paste your key
+
+# 3. Run
+python main.py --real
+python main.py --real --season 2024     # Different season
+```
 
 ---
 
 ## What It Produces
 
-### Console Output
+### Console output
 - Full 20-team league table with zone coloring (Champions League / Europa / Relegation)
-- Top performers across 6 categories (attack, defense, possession, passing, ratings, points)
+- Top performers across 6 categories
 - Pearson correlation coefficients between every key stat and winning
-- Last-5-match form for all teams
-- Season-wide averages (goals/game, possession, pass accuracy, etc.)
+- Last-5-match form for the top 10 teams
+- Season averages and home-advantage breakdown
 
-### 5 Charts (saved to `output/`)
+### Charts (saved to `output/`)
 
-| # | File | What it shows |
-|---|------|---------------|
-| 1 | `1_league_table.png` | Final standings — horizontal bars colored by zone |
-| 2 | `2_possession_vs_wins.png` | Possession vs win rate scatter with trend line |
-| 3 | `3_attack_vs_defense.png` | Goals scored vs conceded bubble chart (bubble = points) |
-| 4 | `4_season_trajectory.png` | Cumulative points race — top 5 teams across 38 matchdays |
-| 5 | `5_correlation_heatmap.png` | Pearson r heatmap — which stats predict points? |
-
----
-
-## Key Insights This Analysis Reveals
-
-- **Pass accuracy (r = 0.81)** is the strongest predictor of points — more than possession
-- **Possession (r = 0.68)** is a strong predictor but not the full story
-- **Shots on target (r = 0.68)** correlates equally well with possession
-- Teams can win with low possession if they are efficient in front of goal
-- The correlation heatmap shows which stats are redundant and which are independent signals
+| # | File | Mode | What it shows |
+|---|------|------|---------------|
+| 1 | `1_league_table.png` | both | Final standings — bars colored by league zone |
+| 2 | `2_possession_vs_wins.png` | synthetic | Possession vs win rate scatter + trend line |
+| 3 | `3_attack_vs_defense.png` | both | Goals scored vs conceded bubble chart |
+| 4 | `4_season_trajectory.png` | both | Cumulative points race for the top 5 teams |
+| 5 | `5_correlation_heatmap.png` | both | Pearson r heatmap — which stats predict points |
+| 6 | `6_top_scorers.png` | real only | Top 15 scorers with goal + assist breakdown |
+| 7 | `7_home_vs_away.png` | both | Stacked bars: home vs away points per team |
 
 ---
 
@@ -43,63 +65,65 @@ Generates a realistic synthetic 20-team × 38-matchday dataset, runs statistical
 ```
 football-performance-analyzer/
 │
-├── main.py              # Entry point — orchestrates everything, prints to console
-├── data_generator.py    # Synthetic data: 20 teams, 38 matchdays, realistic stats
-├── analyzer.py          # Pure analysis functions (standings, correlations, trends)
-├── visualizer.py        # 5 dark-themed matplotlib charts → saved to output/
+├── main.py              # Entry point — CLI flags + orchestration
 │
-├── requirements.txt     # Python dependencies
-├── output/              # Auto-created — all charts land here
+├── data_generator.py    # Synthetic data: 20 teams × 38 matchdays, realistic stats
+├── real_data.py         # Real API client: football-data.org + caching
+│
+├── analyzer.py          # Pure analysis functions (work with either data source)
+├── visualizer.py        # All matplotlib charts (dark theme)
+│
+├── requirements.txt
+├── .env.example         # API key template (copy to .env)
+├── .gitignore
+├── cache/               # API responses cached here (auto-created)
+├── output/              # Charts saved here (auto-created)
 └── README.md
 ```
 
 ---
 
-## Data Model
+## Data Modes Compared
 
-Each row represents **one team's stats for one match** (760 rows total = 20 × 38).
+| Capability | Synthetic | Real (football-data.org free tier) |
+|-----------|-----------|------------------------------------|
+| Match results, scores | ✓ | ✓ |
+| Standings | ✓ | ✓ |
+| Goals scored / conceded | ✓ | ✓ |
+| Win / draw / loss | ✓ | ✓ |
+| Possession % | ✓ | ✗ (paid tier only) |
+| Shots on target | ✓ | ✗ (paid tier only) |
+| Pass accuracy | ✓ | ✗ (paid tier only) |
+| Player ratings | ✓ | ✗ (paid tier only) |
+| **Top scorers list** | ✗ | ✓ |
+| **Real player names** | ✗ | ✓ |
+| **Live current season** | ✗ | ✓ |
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `team` | str | Team name |
-| `opponent` | str | Opponent team |
-| `matchday` | int | 1 – 38 |
-| `is_home` | bool | Home or away fixture |
-| `goals_scored` | int | Goals scored in this match |
-| `goals_conceded` | int | Goals conceded |
-| `goal_difference` | int | goals_scored − goals_conceded |
-| `possession` | float | Possession % (30–72) |
-| `shots_on_target` | int | Shots on target (0–14) |
-| `pass_accuracy` | float | Pass accuracy % (58–95) |
-| `avg_rating` | float | Average player rating (4.0–10.0) |
-| `result` | str | W / D / L |
-| `points` | int | 3 / 1 / 0 |
-
-### How the data is generated
-
-- 20 La Liga teams each have a `strength` rating (0.44 – 0.92)
-- A full double round-robin schedule is created (circle algorithm) — every pair plays home and away
-- Per match: possession, shots, pass accuracy, and goals are simulated using Poisson / Normal distributions **correlated with team strength**, plus random variance
-- Goals calibrated to a ~2.2 goals/game average (realistic for La Liga)
-- `np.random.seed(42)` ensures reproducible results
+This is why both modes exist — they answer different questions.
 
 ---
 
-## Installation
+## Key Insights (Synthetic Mode)
 
-```bash
-# 1. Clone the repo
-git clone https://github.com/YOUR_USERNAME/football-performance-analyzer.git
-cd football-performance-analyzer
+From the seeded synthetic dataset:
+- **Pass accuracy (r = 0.81)** is the strongest predictor of points
+- **Possession (r = 0.68)** and **shots on target (r = 0.68)** are equally strong predictors
+- Teams can win with low possession if they convert chances efficiently
+- The correlation heatmap shows that possession, pass accuracy and shots are highly intercorrelated
 
-# 2. Install dependencies
-pip install -r requirements.txt
+## Key Insights (Real Mode)
 
-# 3. Run
-python main.py
-```
+When run with real data the analyzer will report on:
+- Actual current league standings
+- Top scorers and their goal/assist totals
+- Home advantage as a percentage of total points
+- Goal-scoring trends across the played matchdays
 
-**Requirements:** Python 3.10+, pandas, numpy, matplotlib
+---
+
+## Data Caching
+
+Real-data API responses are cached to `cache/*.json` for 1 hour, so repeated runs don't burn through the free-tier rate limit (10 requests/minute). Delete the `cache/` folder to force a fresh fetch.
 
 ---
 
@@ -108,28 +132,31 @@ python main.py
 | Package | Version | Purpose |
 |---------|---------|---------|
 | `pandas` | ≥ 2.0 | Data manipulation and aggregation |
-| `numpy` | ≥ 1.24 | Statistical distributions, random generation |
-| `matplotlib` | ≥ 3.7 | All 5 visualizations |
+| `numpy` | ≥ 1.24 | Statistical distributions for synthetic data |
+| `matplotlib` | ≥ 3.7 | All visualizations |
+| `requests` | ≥ 2.31 | API client for real-data mode |
 
 ---
 
 ## Skills Demonstrated
 
-- **Data generation** — realistic synthetic datasets using statistical distributions
-- **Data analysis** — groupby aggregations, Pearson correlation, ranking, cumulative sums
-- **Data visualization** — scatter plots, bubble charts, heatmaps, line charts, bar charts
-- **Modular Python** — clean separation of concerns across 4 focused modules
-- **Football domain knowledge** — realistic simulation of match stats and league structure
+- **API integration** — authenticated REST calls, JSON parsing, caching, rate-limit handling
+- **Data engineering** — converting two different data sources into one unified schema
+- **Statistical analysis** — Pearson correlations, group-by aggregations, ranking, cumulative sums
+- **Data visualization** — scatter, bubble, line, stacked-bar, and heatmap charts on a custom dark theme
+- **Software architecture** — clean separation of concerns across 5 focused modules
+- **CLI design** — argparse for switching between data sources and seasons
+- **Configuration management** — `.env` file pattern for secrets
 
 ---
 
 ## Future Improvements
 
-- [ ] Scrape real La Liga data using the football-data.org API
-- [ ] Add xG (expected goals) metric
-- [ ] Interactive charts with Plotly
-- [ ] Player-level breakdown (not just team averages)
-- [ ] Streamlit dashboard for web-based exploration
+- [ ] Add xG (expected goals) using a paid stats API
+- [ ] Streamlit web dashboard for interactive exploration
+- [ ] Export analysis to PDF reports
+- [ ] Compare seasons side-by-side
+- [ ] Predict next matchday results from form
 
 ---
 
